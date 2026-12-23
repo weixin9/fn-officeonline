@@ -1,0 +1,4 @@
+#!/bin/bash
+APP_DEST="${TRIM_APPDEST:-/var/apps/officeonline/target}"
+rm -f "${APP_DEST}/app.sock"
+exit 0

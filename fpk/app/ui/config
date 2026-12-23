@@ -1,0 +1,26 @@
+{
+  ".url": {
+    "officeonline.main": {
+      "title": "Office Online",
+      "icon": "images/icon_{0}.png",
+      "type": "iframe",
+      "protocol": "",
+      "gatewayPrefix": "/app/officeonline",
+      "gatewaySocket": "app.sock",
+      "url": "/app/officeonline/",
+      "allUsers": true
+    },
+    "officeonline.preview": {
+      "title": "Office Online",
+      "icon": "images/icon_{0}.png",
+      "type": "iframe",
+      "protocol": "",
+      "gatewayPrefix": "/app/officeonline",
+      "gatewaySocket": "app.sock",
+      "url": "/app/officeonline/preview",
+      "allUsers": true,
+      "fileTypes": ["doc", "docx", "docm", "dot", "dotx", "dotm", "odt", "rtf", "xls", "xlsx", "xlsm", "xlsb", "ods", "csv", "ppt", "pptx", "pptm", "pps", "ppsx", "pot", "potx", "odp"],
+      "noDisplay": true
+    }
+  }
+}

@@ -1,0 +1,59 @@
+#!/bin/bash
+set -u
+PKG_ETC="${TRIM_PKGETC:-/var/apps/officeonline/etc}"
+PKG_VAR="${TRIM_PKGVAR:-/var/apps/officeonline/var}"
+mkdir -p "${PKG_ETC}" "${PKG_VAR}"
+
+PORT="${wizard_port:-18081}"
+MODE="${wizard_mode:-direct}"
+PUBLIC_URL="${wizard_public_base_url:-}"
+RELAY_URL="${wizard_relay_url:-https://msoffice.hwxbox.cn}"
+RELAY_TOKEN="${wizard_relay_token:-}"
+DEFAULT_RELAY_TOKEN="11a462afb2281b4e9b77c3fe700876efe94066d0fc407f3a"
+SETTINGS="${PKG_ETC}/settings.json"
+DEVICE_ID=""
+EXISTING_TOKEN=""
+if [ -f "${SETTINGS}" ]; then
+    DEVICE_ID=$(grep -o '"deviceId": *"[^"]*"' "${SETTINGS}" | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/')
+    EXISTING_TOKEN=$(grep -o '"relayToken": *"[^"]*"' "${SETTINGS}" | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/')
+fi
+if [ -z "${DEVICE_ID}" ]; then
+    DEVICE_ID=$(head -c 8 /dev/urandom | od -An -tx1 | tr -d ' \n')
+fi
+
+case "${PORT}" in
+    ''|*[!0-9]*)
+        echo "下载端口必须是数字" > "${TRIM_TEMP_LOGFILE:-/dev/stderr}"
+        exit 1
+        ;;
+esac
+if [ "${MODE}" != "relay" ]; then
+    MODE="direct"
+fi
+if [ -z "${RELAY_URL}" ]; then
+    RELAY_URL="https://msoffice.hwxbox.cn"
+fi
+if [ -z "${RELAY_TOKEN}" ]; then
+    if [ -n "${EXISTING_TOKEN}" ]; then
+        RELAY_TOKEN="${EXISTING_TOKEN}"
+    else
+        RELAY_TOKEN="${DEFAULT_RELAY_TOKEN}"
+    fi
+fi
+
+json_escape() {
+    printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+cat > "${SETTINGS}" <<EOF
+{
+  "mode": "$(json_escape "${MODE}")",
+  "publicBaseUrl": "$(json_escape "${PUBLIC_URL}")",
+  "downloadPort": ${PORT},
+  "relayUrl": "$(json_escape "${RELAY_URL}")",
+  "relayToken": "$(json_escape "${RELAY_TOKEN}")",
+  "deviceId": "$(json_escape "${DEVICE_ID}")"
+}
+EOF
+chmod 600 "${SETTINGS}" 2>/dev/null || true
+exit 0

@@ -1,0 +1,84 @@
+:root {
+  --bg: #f6f3f0;
+  --card: #fff;
+  --text: #1f1f1f;
+  --muted: #6b625c;
+  --line: #eadfd8;
+  --brand: #d83b01;
+  --brand-dark: #b13201;
+  --warn: #8a4b08;
+  --shadow: 0 10px 30px rgba(80, 40, 20, 0.08);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+body { display: flex; flex-direction: column; }
+a { color: var(--brand); }
+.topbar {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 12px 20px; background: #fff; border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; gap: 12px; align-items: center; }
+.brand small { display: block; color: var(--muted); }
+.logo {
+  width: 36px; height: 36px; border-radius: 10px; background: var(--brand); color: #fff;
+  display: grid; place-items: center; font-weight: 700;
+}
+.top-actions { display: flex; gap: 8px; }
+main { flex: 1; min-height: 0; }
+.panel { max-width: 980px; margin: 0 auto; padding: 28px 20px 48px; }
+.lead { color: var(--muted); line-height: 1.7; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 22px 0; }
+.cards article, .settings, .privacy-block, .path-box, .history-block, .opensource-block {
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; box-shadow: var(--shadow);
+}
+.muted { color: var(--muted); }
+.path-box, .settings, .privacy-block, .history-block, .opensource-block { margin-top: 16px; }
+.section-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.section-head h2, .privacy-block h2, .opensource-block h2, .settings h2, .history-block h2 { margin: 0 0 8px; }
+.row { display: flex; gap: 8px; margin-top: 8px; }
+input[type="text"], input:not([type]), input[type="password"], select {
+  width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: #fff;
+}
+label { display: block; margin-top: 12px; font-size: 14px; }
+.btn {
+  border: 0; border-radius: 10px; padding: 10px 14px; cursor: pointer; font: inherit;
+}
+.btn.primary { background: var(--brand); color: #fff; }
+.btn.primary:hover { background: var(--brand-dark); }
+.btn.ghost { background: #fff; border: 1px solid var(--line); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.preview { height: 100%; display: flex; flex-direction: column; }
+.preview-meta { padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--line); }
+.preview-meta span { display: block; font-size: 12px; margin-top: 4px; }
+iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+.warn { margin-top: 8px; color: var(--warn); }
+.hidden { display: none !important; }
+.modal {
+  position: fixed; inset: 0; background: rgba(30, 18, 12, 0.45);
+  display: grid; place-items: center; padding: 20px; z-index: 20;
+}
+.modal-card {
+  width: min(680px, 100%); background: #fff; border-radius: 18px; padding: 24px; box-shadow: var(--shadow);
+}
+.privacy-text { max-height: 46vh; overflow: auto; line-height: 1.7; color: #333; }
+.privacy-actions { margin-top: 18px; display: flex; flex-direction: column; gap: 14px; }
+.check {
+  display: flex; align-items: flex-start; gap: 10px; margin: 0;
+  font-size: 14px; line-height: 1.5; cursor: pointer;
+}
+.check input[type="checkbox"] {
+  width: 18px; height: 18px; margin: 2px 0 0; flex: 0 0 18px; accent-color: var(--brand);
+}
+.history-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.history-list li { border-top: 1px solid var(--line); }
+.history-list button {
+  width: 100%; text-align: left; background: transparent; border: 0; padding: 12px 0; cursor: pointer; font: inherit;
+}
+.history-list strong { display: block; }
+.history-list span { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; }
+.hint { color: var(--muted); line-height: 1.6; font-size: 13px; }
+.repo-link { word-break: break-all; }
+.diagnose { background: #2b211c; color: #f6efe9; padding: 12px; border-radius: 10px; overflow: auto; }
+@media (max-width: 720px) {
+  .topbar, .row, .section-head { flex-direction: column; align-items: stretch; }
+}

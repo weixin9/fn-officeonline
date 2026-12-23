@@ -1,0 +1,11 @@
+[
+  {
+    "stepTitle": "卸载确认",
+    "items": [
+      {
+        "type": "tips",
+        "helpText": "卸载后将停止 Office Online 预览服务。应用配置默认随应用数据目录一并处理。"
+      }
+    ]
+  }
+]

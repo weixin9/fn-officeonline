@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Office Online</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <div id="privacy-modal" class="modal hidden">
+    <div class="modal-card">
+      <h2>隐私与数据流向说明</h2>
+      <div class="privacy-text">
+        <p>Office Online 使用微软官方在线预览服务 <code>view.officeapps.live.com</code> 渲染文档。继续使用即表示你理解并同意以下事项：</p>
+        <ul>
+          <li>预览时，微软服务器必须能够下载该文档。文档内容会离开 NAS，并交由微软在线服务处理。</li>
+          <li>微软可能在其服务器上缓存文档内容，缓存策略由微软决定，本应用无法控制。</li>
+          <li>本应用会生成短时有效的下载凭证。凭证有效期内，持有完整下载地址的一方可以获取该文件。</li>
+          <li>公网端口模式会把文档临时暴露在你配置的公网地址上，请确保端口、域名和防火墙策略符合你的安全要求。</li>
+          <li>中继模式会让文档经中继服务转发。默认中继为 <code>msoffice.hwxbox.cn</code>，默认只做流式转发、不落盘保存，但中继运营方在传输过程中能够接触到文件内容。</li>
+          <li>你也可以自行部署中继服务，并在管理员设置中改成自己的中继地址。</li>
+          <li>请勿预览包含身份证号、财务数据、商业秘密或其他你不希望交给第三方处理的内容。</li>
+          <li>本应用仅提供预览，不会改写 NAS 上的源文件。</li>
+        </ul>
+      </div>
+      <div id="privacy-accept-row" class="privacy-actions">
+        <label class="check" for="privacy-check">
+          <input type="checkbox" id="privacy-check" />
+          <span>我已阅读并理解上述隐私说明</span>
+        </label>
+        <button id="privacy-accept" class="btn primary" disabled>同意并继续</button>
+      </div>
+      <div id="privacy-close-row" class="privacy-actions hidden">
+        <button id="privacy-close" class="btn primary">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">O</span>
+      <div>
+        <strong>Office Online</strong>
+        <small id="subtitle">飞牛文档预览</small>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="btn-open-office" class="btn ghost hidden">打开独立 Office Online 网页</button>
+      <button id="btn-home" class="btn ghost">应用首页</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="home-view" class="panel">
+      <h1>使用微软 Office Online 预览 NAS 文档</h1>
+      <p class="lead">在文件管理器中右键 Office 文档，选择「Office Online」即可预览。默认在应用窗口内打开，也可跳转到独立的 Office Online 网页。</p>
+
+      <div class="cards">
+        <article>
+          <h3>当前模式</h3>
+          <p id="status-mode">加载中…</p>
+          <p id="status-detail" class="muted"></p>
+        </article>
+        <article>
+          <h3>支持格式</h3>
+          <p>Word、Excel、PowerPoint 及常见 OpenDocument 文档，例如 docx、xlsx、pptx、odt、ods、odp。</p>
+        </article>
+        <article>
+          <h3>使用前提</h3>
+          <p>微软服务器必须能访问文档下载地址。NAS 可被公网访问时使用 18081 端口；否则请改用中继服务。</p>
+        </article>
+      </div>
+
+      <section class="history-block">
+        <div class="section-head">
+          <h2>最近浏览</h2>
+          <button id="btn-clear-history" class="btn ghost">清空记录</button>
+        </div>
+        <div id="history-empty" class="muted">还没有浏览记录。打开一份文档后，会显示在这里。</div>
+        <ul id="history-list" class="history-list"></ul>
+      </section>
+
+      <div class="path-box">
+        <label for="manual-path">也可以手动输入文件绝对路径进行预览</label>
+        <div class="row">
+          <input id="manual-path" placeholder="/vol1/1000/docs/demo.docx" />
+          <button id="btn-preview-path" class="btn primary">预览</button>
+        </div>
+      </div>
+
+      <section id="settings-panel" class="settings hidden">
+        <h2>管理员设置</h2>
+        <p class="muted">普通用户只能预览自己有权读取的文件。访问方式和公网地址仅管理员可改。使用默认中继时可保持内置令牌；自行部署中继时，请填写与服务器一致的令牌。</p>
+        <label>访问方式
+          <select id="set-mode">
+            <option value="direct">公网端口模式：微软直接访问 NAS</option>
+            <option value="relay">中继模式：通过中继服务转发</option>
+          </select>
+        </label>
+        <label>NAS 公网访问地址
+          <input id="set-public" placeholder="http://nas.example.com:18081" />
+        </label>
+        <label>下载端口
+          <input id="set-port" disabled />
+        </label>
+        <label>中继服务地址
+          <input id="set-relay-url" placeholder="https://msoffice.hwxbox.cn" />
+        </label>
+        <label>中继令牌
+          <input id="set-relay-token" type="password" autocomplete="off" placeholder="使用默认中继时可保持内置令牌" />
+        </label>
+        <p class="hint">默认可使用 <code>https://msoffice.hwxbox.cn</code> 和内置令牌。自行部署中继时，请把地址和令牌改成自己服务器上的值。部署说明见
+          <a href="https://github.com/weixin9/fn-officeonline" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>。
+        </p>
+        <div class="row">
+          <button id="btn-reset-token" class="btn ghost" type="button">恢复默认令牌</button>
+        </div>
+        <div class="row">
+          <button id="btn-save" class="btn primary">保存设置</button>
+          <button id="btn-diagnose" class="btn ghost">检测连通性</button>
+        </div>
+        <pre id="diagnose-result" class="diagnose hidden"></pre>
+      </section>
+
+      <section class="privacy-block">
+        <div class="section-head">
+          <h2>隐私信息说明</h2>
+          <button id="btn-privacy-full" class="btn ghost">查看完整内容</button>
+        </div>
+        <p>预览过程会把文档提供给微软 Office Online。公网模式由微软直接从你的 NAS 下载；中继模式由微软从中继域名下载，再由中继向 NAS 取回文件。两种方式都不会在本应用内修改源文件，但都意味着文档内容会离开 NAS。</p>
+      </section>
+
+      <section class="opensource-block">
+        <h2>开源与自建中继</h2>
+        <p>本项目已开源。如果默认中继无法满足你的网络或隐私要求，可以自行部署中继服务，并在管理员设置中填写自己的中继地址。</p>
+        <p>
+          <a class="repo-link" href="https://github.com/weixin9/fn-officeonline" target="_blank" rel="noopener noreferrer">https://github.com/weixin9/fn-officeonline</a>
+        </p>
+      </section>
+    </section>
+
+    <section id="preview-view" class="preview hidden">
+      <div class="preview-meta">
+        <div>
+          <strong id="file-name">文档</strong>
+          <span id="file-path" class="muted"></span>
+        </div>
+        <div id="preview-warning" class="warn hidden"></div>
+      </div>
+      <iframe id="office-frame" title="Office Online 预览" referrerpolicy="no-referrer"></iframe>
+    </section>
+
+    <section id="error-view" class="panel hidden">
+      <h1>无法预览</h1>
+      <p id="error-text"></p>
+      <button id="btn-back-home" class="btn primary">返回首页</button>
+    </section>
+  </main>
+  <script src="assets/app.js"></script>
+</body>
+</html>

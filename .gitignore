@@ -1,0 +1,25 @@
+# Local development data
+.dev/
+*.log
+
+# Build outputs
+dist/
+fpk/app/bin/
+fpk/officeonline.fpk
+officeonline.fpk
+relay-dist/officeonline-relay-linux-*
+*.exe
+*.fpk
+
+# Secrets and runtime files
+relay.token
+ticket.secret
+settings.json
+**/history/
+
+# Editor / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db

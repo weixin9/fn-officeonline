@@ -1,0 +1,119 @@
+#!/bin/bash
+set -u
+
+APP_NAME="officeonline"
+APP_DEST="${TRIM_APPDEST:-/var/apps/${APP_NAME}/target}"
+PKG_VAR="${TRIM_PKGVAR:-/var/apps/${APP_NAME}/var}"
+PKG_ETC="${TRIM_PKGETC:-/var/apps/${APP_NAME}/etc}"
+LOG_FILE="${PKG_VAR}/info.log"
+PID_FILE="${PKG_VAR}/app.pid"
+SOCK_FILE="${APP_DEST}/app.sock"
+
+mkdir -p "${PKG_VAR}" "${PKG_ETC}"
+
+log_msg() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "${LOG_FILE}" 2>&1
+}
+
+fail_msg() {
+    log_msg "[ERROR] $1"
+    if [ -n "${TRIM_TEMP_LOGFILE:-}" ]; then
+        echo "$1" > "${TRIM_TEMP_LOGFILE}"
+    fi
+}
+
+resolve_bin() {
+    local arch
+    arch="$(uname -m)"
+    case "${arch}" in
+        x86_64|amd64) echo "${APP_DEST}/bin/officeonline-linux-amd64" ;;
+        aarch64|arm64) echo "${APP_DEST}/bin/officeonline-linux-arm64" ;;
+        *) echo "${APP_DEST}/bin/officeonline-linux-amd64" ;;
+    esac
+}
+
+check_process() {
+    local pid="$1"
+    [ -n "${pid}" ] && kill -0 "${pid}" 2>/dev/null
+}
+
+status() {
+    if [ -f "${PID_FILE}" ]; then
+        local pid
+        pid=$(head -n 1 "${PID_FILE}" | tr -d '[:space:]')
+        if check_process "${pid}"; then
+            return 0
+        fi
+        rm -f "${PID_FILE}"
+    fi
+    return 1
+}
+
+start_process() {
+    if status; then
+        return 0
+    fi
+    local bin
+    bin="$(resolve_bin)"
+    chmod +x "${APP_DEST}/bin/"* 2>/dev/null || true
+    if [ ! -f "${bin}" ]; then
+        fail_msg "找不到应用主程序: ${bin}"
+        return 1
+    fi
+    rm -f "${SOCK_FILE}"
+    export TRIM_APPDEST="${APP_DEST}"
+    export TRIM_PKGVAR="${PKG_VAR}"
+    export TRIM_PKGETC="${PKG_ETC}"
+    log_msg "Starting ${APP_NAME} with ${bin}"
+    nohup "${bin}" >> "${LOG_FILE}" 2>&1 < /dev/null &
+    local pid=$!
+    printf "%s" "${pid}" > "${PID_FILE}"
+    local i=0
+    while [ $i -lt 40 ]; do
+        if [ -S "${SOCK_FILE}" ]; then
+            chmod 666 "${SOCK_FILE}" 2>/dev/null || true
+            log_msg "Started pid=${pid}"
+            return 0
+        fi
+        if ! check_process "${pid}"; then
+            rm -f "${PID_FILE}"
+            fail_msg "应用启动后立即退出，请查看日志"
+            return 1
+        fi
+        sleep 0.25
+        i=$((i + 1))
+    done
+    if check_process "${pid}"; then
+        return 0
+    fi
+    fail_msg "应用启动超时"
+    return 1
+}
+
+stop_process() {
+    if [ -f "${PID_FILE}" ]; then
+        local pid
+        pid=$(head -n 1 "${PID_FILE}" | tr -d '[:space:]')
+        if check_process "${pid}"; then
+            kill -TERM "${pid}" 2>/dev/null || true
+            local count=0
+            while check_process "${pid}" && [ $count -lt 10 ]; do
+                sleep 1
+                count=$((count + 1))
+            done
+            if check_process "${pid}"; then
+                kill -KILL "${pid}" 2>/dev/null || true
+            fi
+        fi
+        rm -f "${PID_FILE}"
+    fi
+    rm -f "${SOCK_FILE}"
+    return 0
+}
+
+case "${1:-}" in
+    start) start_process; exit $? ;;
+    stop) stop_process; exit 0 ;;
+    status) if status; then exit 0; else exit 3; fi ;;
+    *) echo "Usage: $0 {start|stop|status}" > "${TRIM_TEMP_LOGFILE:-/dev/null}"; exit 1 ;;
+esac
