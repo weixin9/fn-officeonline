@@ -29,46 +29,145 @@
 6. 请勿预览不愿交给第三方处理的敏感文件。
 7. 本应用只预览，不修改源文件。
 
-## 安装应用
+## 环境准备
 
-1. 打开飞牛应用中心，选择手动安装。
-2. 上传 `officeonline.fpk`。
-3. 按向导选择公网端口模式或中继模式。
-4. 如需读取指定目录，请在应用设置中完成目录授权。
-5. 在文件管理器中右键 Office 文档，选择 Office Online。
+构建机需要：
 
-本地打包生成的是 `--nosign` 调试包，适合手动安装验证。
+- Go 1.22 或更高版本
+- Python 3
+- 飞牛官方打包工具 [fnpack](https://developer.fnnas.com/docs/cli/fnpack/) 1.3.0 或更高版本
 
-## 公网端口模式
+按开发机系统下载 fnpack：
 
-1. 在路由器或防火墙上，把公网端口映射到 NAS 的 `18081`。
-2. 在应用设置中填写微软可访问的完整地址，例如 `http://nas.example.com:18081`。
-3. 建议使用域名。微软预览服务对纯 IP 地址的兼容性较差。
-4. 若使用 HTTPS，证书必须被公网信任。
+- Windows x86：`fnpack-1.3.4-windows-amd64`
+- Linux x86：`fnpack-1.3.4-linux-amd64`
+- Linux ARM：`fnpack-1.3.4-linux-arm`
+- macOS Intel：`fnpack-1.3.4-darwin-amd64`
+- macOS Apple Silicon：`fnpack-1.3.4-darwin-arm64`
 
-## 中继模式
+下载地址见 [fnpack 文档](https://developer.fnnas.com/docs/cli/fnpack/)。Windows 下请将文件放到仓库的 `tools\fnpack.exe`。Linux / macOS 可放到 `PATH`，或在打包时自行调用。
 
-1. 在 Debian 服务器上部署 `relay-dist` 中的二进制，步骤见 `relay/README.md`。
-2. 将域名 `msoffice.hwxbox.cn` 解析到该服务器，并配置 HTTPS。
-3. 在 NAS 应用中选择中继模式。使用默认中继时，可保持内置令牌。
-4. 默认中继服务器上的 `RELAY_TOKEN` 必须与应用内置令牌一致。
-5. NAS 需要能主动访问该中继服务。
+仓库不包含编译产物。`.fpk`、应用二进制和中继二进制都需要本地构建生成。
 
-如果不希望使用默认中继，可以按 `relay/README.md` 自行部署，并在应用管理员设置中填写自己的中继地址和令牌。源码与说明见 [GitHub 仓库](https://github.com/weixin9/fn-officeonline)。
+## 构建与打包
 
-## 本地构建
+### Windows
 
-需要 Go 1.22+、Python 3 和官方 `fnpack`。
+在仓库根目录执行：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1
 ```
 
-产物：
+脚本会交叉编译 Linux amd64 / arm64 程序，生成飞牛安装包，并整理中继发布文件。
 
-- `dist/officeonline.fpk`
-- `relay-dist/officeonline-relay-linux-amd64`
-- `relay-dist/officeonline-relay-linux-arm64`
+### Linux / macOS
+
+先生成应用生命周期脚本，并交叉编译：
+
+```bash
+python3 scripts/write_cmd.py
+
+mkdir -p fpk/app/bin dist relay-dist
+cp assets/ICON.PNG fpk/ICON.PNG
+cp assets/ICON_256.PNG fpk/ICON_256.PNG
+cp assets/icon_64.png fpk/app/ui/images/icon_64.png
+cp assets/ICON_256.PNG fpk/app/ui/images/icon_256.png
+
+export CGO_ENABLED=0 GOOS=linux
+GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o fpk/app/bin/officeonline-linux-amd64 ./cmd/officeonline
+GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o relay-dist/officeonline-relay-linux-amd64 ./cmd/relay
+GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o fpk/app/bin/officeonline-linux-arm64 ./cmd/officeonline
+GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o relay-dist/officeonline-relay-linux-arm64 ./cmd/relay
+
+cp relay/README.md relay-dist/README.md
+cd fpk
+fnpack build --nosign --directory .
+cp officeonline.fpk ../dist/officeonline.fpk
+```
+
+`fnpack` 1.3.x 默认要求开发者证书。本地手动安装请使用 `--nosign`。正式上架前需要改用自己的开发者证书签名。
+
+### 构建产物
+
+- `dist/officeonline.fpk`：飞牛应用安装包
+- `dist/officeonline-<version>.fpk`：带版本号的安装包，Windows 脚本会额外生成
+- `relay-dist/officeonline-relay-linux-amd64`：x86_64 中继程序
+- `relay-dist/officeonline-relay-linux-arm64`：ARM64 中继程序
+- `relay-dist/README.md`：中继部署说明
+
+当前版本号写在 `fpk/manifest` 的 `version` 字段。发布新版本前请先改这个值。
+
+## 部署应用到飞牛
+
+1. 打开飞牛应用中心，选择手动安装。
+2. 上传 `officeonline.fpk`。`--nosign` 调试包可能会提示未经验证，确认来源后继续安装即可。
+3. 按向导选择公网端口模式或中继模式，并填写对应地址。
+4. 如需读取指定目录，请在应用设置中完成目录授权。
+5. 在文件管理器中右键 Office 文档，选择 Office Online。
+
+也可以在飞牛设备上执行：
+
+```bash
+appcenter-cli install-fpk officeonline.fpk
+```
+
+安装后可在应用首页查看当前模式，管理员可修改访问方式、公网地址、中继地址和中继令牌。修改下载端口需要到应用设置向导中更改，并重启应用。
+
+## 公网端口模式
+
+适用于 NAS 可以被微软服务器访问的情况。
+
+1. 在路由器或防火墙上，把公网端口映射到 NAS 的 `18081`。
+2. 在安装向导或应用设置中填写微软可访问的完整地址，例如 `http://nas.example.com:18081`。
+3. 建议使用域名。微软预览服务对纯 IP 地址的兼容性较差。
+4. 若使用 HTTPS，证书必须被公网信任。
+5. 可在应用中点击「检测连通性」，确认本机下载端口已经监听。
+
+该模式下，微软会直接从你填写的公网地址下载文档。
+
+## 中继模式
+
+适用于 NAS 无法被公网直接访问的情况。微软从中继域名下载文档，中继再向 NAS 取回文件。
+
+### 使用默认中继
+
+1. 确认 NAS 能访问 `https://msoffice.hwxbox.cn`。
+2. 安装或设置时选择中继模式。
+3. 中继地址保持 `https://msoffice.hwxbox.cn`，令牌可保持内置值。
+
+### 自行部署中继
+
+1. 准备一台有公网 IP 的 Debian / Ubuntu 服务器，以及一个已备案或可解析的域名。
+2. 按服务器架构上传 `relay-dist` 中的对应二进制。
+3. 生成自己的令牌，并同时配置到中继服务器和 NAS 应用。
+4. 用 Nginx 或其他反向代理为中继域名配置 HTTPS。
+5. 在 NAS 应用管理员设置中填写自己的中继地址和令牌。
+
+在服务器上安装并启动：
+
+```bash
+sudo install -m 0755 officeonline-relay-linux-amd64 /usr/local/bin/officeonline-relay
+# ARM 服务器请改用 officeonline-relay-linux-arm64
+
+sudo mkdir -p /etc/officeonline-relay
+openssl rand -hex 32 | sudo tee /etc/officeonline-relay/relay.token
+sudo chmod 600 /etc/officeonline-relay/relay.token
+
+RELAY_TOKEN="$(sudo cat /etc/officeonline-relay/relay.token)" \
+RELAY_LISTEN="127.0.0.1:8787" \
+/usr/local/bin/officeonline-relay
+```
+
+健康检查：
+
+```bash
+curl -s http://127.0.0.1:8787/health
+```
+
+确认无误后，可按 `relay/README.md` 配置 systemd 和 Nginx。中继进程建议只监听本机地址，对外只开放 443。
+
+如果继续使用默认中继 `msoffice.hwxbox.cn`，服务器上的 `RELAY_TOKEN` 必须与应用内置令牌一致。自行部署时，请把 NAS 应用中的中继地址和令牌都改成自己的值。
 
 ## 开发调试
 
