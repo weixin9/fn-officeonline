@@ -1,31 +1,27 @@
 package officeapp
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
-	"net/url"
 	"os"
 	"strings"
 	"sync"
 	"time"
+
+	"officeonline/internal/filecrypt"
 )
 
-type relayJob struct {
-	ID       string `json:"id"`
-	Ticket   string `json:"ticket"`
-	Filename string `json:"filename"`
-}
+const maxRelayFileBytes = 200 << 20
 
 type relayClient struct {
-	store  *settingsStore
-	http   *http.Client
-	stopCh chan struct{}
-	mu     sync.Mutex
-	online bool
+	store   *settingsStore
+	http    *http.Client
+	upload  *http.Client
+	stopCh  chan struct{}
+	mu      sync.Mutex
+	online  bool
 	lastErr string
 }
 
@@ -33,7 +29,10 @@ func newRelayClient(store *settingsStore) *relayClient {
 	return &relayClient{
 		store: store,
 		http: &http.Client{
-			Timeout: 70 * time.Second,
+			Timeout: 10 * time.Second,
+		},
+		upload: &http.Client{
+			Timeout: 10 * time.Minute,
 		},
 		stopCh: make(chan struct{}),
 	}
@@ -57,7 +56,6 @@ func (c *relayClient) Start() {
 }
 
 func (c *relayClient) loop() {
-	backoff := time.Second
 	for {
 		select {
 		case <-c.stopCh:
@@ -75,33 +73,21 @@ func (c *relayClient) loop() {
 			time.Sleep(3 * time.Second)
 			continue
 		}
-		if err := c.register(cfg); err != nil {
+		if err := c.ping(cfg); err != nil {
 			c.setStatus(false, err.Error())
-			time.Sleep(backoff)
-			if backoff < 15*time.Second {
-				backoff *= 2
-			}
+			time.Sleep(5 * time.Second)
 			continue
 		}
-		backoff = time.Second
 		c.setStatus(true, "")
-		if err := c.pollOnce(cfg); err != nil {
-			c.setStatus(false, err.Error())
-			time.Sleep(2 * time.Second)
-		}
+		time.Sleep(15 * time.Second)
 	}
 }
 
-func (c *relayClient) register(cfg Settings) error {
-	body, _ := json.Marshal(map[string]string{
-		"deviceId": cfg.DeviceID,
-		"version":  envOr("TRIM_APPVER", "1.0.0"),
-	})
-	req, err := http.NewRequest(http.MethodPost, cfg.RelayURL+"/v1/agent/register", bytes.NewReader(body))
+func (c *relayClient) ping(cfg Settings) error {
+	req, err := http.NewRequest(http.MethodPost, cfg.RelayURL+"/v1/agent/ping", nil)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+cfg.RelayToken)
 	resp, err := c.http.Do(req)
 	if err != nil {
@@ -110,91 +96,85 @@ func (c *relayClient) register(cfg Settings) error {
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		return fmt.Errorf("中继注册失败: %s", strings.TrimSpace(string(msg)))
+		return fmt.Errorf("中继检测失败: %s", strings.TrimSpace(string(msg)))
 	}
 	return nil
 }
 
-func (c *relayClient) pollOnce(cfg Settings) error {
-	u := cfg.RelayURL + "/v1/agent/poll?deviceId=" + url.QueryEscape(cfg.DeviceID)
-	req, err := http.NewRequest(http.MethodGet, u, nil)
+func (c *relayClient) PushFile(cfg Settings, ticket, filePath, name string) (string, error) {
+	file, err := os.Open(filePath)
 	if err != nil {
-		return err
-	}
-	req.Header.Set("Authorization", "Bearer "+cfg.RelayToken)
-	client := &http.Client{Timeout: 35 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return fmt.Errorf("中继轮询失败: %w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusNoContent {
-		return nil
-	}
-	if resp.StatusCode >= 300 {
-		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		return fmt.Errorf("中继轮询失败: %s", strings.TrimSpace(string(msg)))
-	}
-	var job relayJob
-	if err := json.NewDecoder(resp.Body).Decode(&job); err != nil {
-		return err
-	}
-	go c.serveJob(cfg, job)
-	return nil
-}
-
-func (c *relayClient) serveJob(cfg Settings, job relayJob) {
-	payload, ok := verifyTicket(c.store.secret, job.Ticket)
-	if !ok {
-		c.reportJobError(cfg, job.ID, "预览凭证无效或已过期")
-		return
-	}
-	file, err := os.Open(payload.Path)
-	if err != nil {
-		c.reportJobError(cfg, job.ID, "无法读取文件")
-		return
+		return "", fmt.Errorf("无法读取文件")
 	}
 	defer file.Close()
 	info, err := file.Stat()
 	if err != nil {
-		c.reportJobError(cfg, job.ID, "无法读取文件信息")
-		return
+		return "", fmt.Errorf("无法读取文件信息")
+	}
+	if info.Size() <= 0 {
+		return "", fmt.Errorf("不能预览空文件")
+	}
+	if info.Size() > maxRelayFileBytes {
+		return "", fmt.Errorf("中继模式暂不支持超过 200MB 的文件")
 	}
 
-	req, err := http.NewRequest(http.MethodPost, cfg.RelayURL+"/v1/agent/jobs/"+url.PathEscape(job.ID)+"/body", file)
+	key, err := filecrypt.NewKey()
 	if err != nil {
-		c.reportJobError(cfg, job.ID, err.Error())
-		return
+		return "", fmt.Errorf("无法生成文件加密密钥")
+	}
+	tmp, err := os.CreateTemp("", "officeonline-*.enc")
+	if err != nil {
+		return "", fmt.Errorf("无法创建加密临时文件")
+	}
+	tmpPath := tmp.Name()
+	defer os.Remove(tmpPath)
+	if err := filecrypt.Encrypt(tmp, file, key, info.Size()); err != nil {
+		_ = tmp.Close()
+		return "", fmt.Errorf("加密文件失败")
+	}
+	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
+		_ = tmp.Close()
+		return "", fmt.Errorf("无法读取加密文件")
+	}
+	cipherInfo, err := tmp.Stat()
+	if err != nil {
+		_ = tmp.Close()
+		return "", fmt.Errorf("无法读取加密文件信息")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, cfg.RelayURL+"/v1/files", tmp)
+	if err != nil {
+		_ = tmp.Close()
+		return "", err
 	}
 	req.Header.Set("Authorization", "Bearer "+cfg.RelayToken)
-	req.Header.Set("Content-Type", mimeFor(payload.Name))
-	req.Header.Set("X-File-Name", payload.Name)
+	req.Header.Set("Content-Type", mimeFor(name))
+	req.Header.Set("X-File-Name", name)
 	req.Header.Set("X-Device-Id", cfg.DeviceID)
-	req.ContentLength = info.Size()
-	resp, err := c.http.Do(req)
+	req.Header.Set("X-Ticket", ticket)
+	req.Header.Set("X-Content-Encrypted", "1")
+	req.ContentLength = cipherInfo.Size()
+
+	resp, err := c.upload.Do(req)
+	_ = tmp.Close()
 	if err != nil {
-		log.Printf("relay upload failed: %v", err)
-		return
+		return "", fmt.Errorf("上传文件到中继失败: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		log.Printf("relay upload rejected: %s", strings.TrimSpace(string(msg)))
+		text := strings.TrimSpace(string(msg))
+		if text == "" {
+			text = resp.Status
+		}
+		return "", fmt.Errorf("中继拒绝接收文件: %s", text)
 	}
-}
-
-func (c *relayClient) reportJobError(cfg Settings, jobID, message string) {
-	body, _ := json.Marshal(map[string]string{"error": message})
-	req, err := http.NewRequest(http.MethodPost, cfg.RelayURL+"/v1/agent/jobs/"+url.PathEscape(jobID)+"/error", bytes.NewReader(body))
-	if err != nil {
-		return
+	var result struct {
+		OK bool `json:"ok"`
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+cfg.RelayToken)
-	req.Header.Set("X-Device-Id", cfg.DeviceID)
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil || !result.OK {
+		return "", fmt.Errorf("中继未确认文件已暂存")
 	}
-	resp.Body.Close()
+	c.setStatus(true, "")
+	return filecrypt.EncodeKey(key), nil
 }

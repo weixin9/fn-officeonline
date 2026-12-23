@@ -283,7 +283,7 @@ func (a *App) handlePreview(w http.ResponseWriter, r *http.Request) {
 	}
 
 	cfg := a.store.Get()
-	fileURL, warn, err := a.buildPublicFileURL(cfg, user.UID, filePath, path.Base(filePath))
+	fileURL, warn, err := a.buildPublicFileURL(cfg, user.UID, filePath, path.Base(filePath), info.Size())
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
@@ -304,7 +304,7 @@ func (a *App) handlePreview(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (a *App) buildPublicFileURL(cfg Settings, uid, filePath, name string) (string, string, error) {
+func (a *App) buildPublicFileURL(cfg Settings, uid, filePath, name string, size int64) (string, string, error) {
 	token, err := signTicket(a.store.secret, ticketPayload{
 		Path: filePath,
 		Name: name,
@@ -318,15 +318,14 @@ func (a *App) buildPublicFileURL(cfg Settings, uid, filePath, name string) (stri
 		if cfg.RelayURL == "" || cfg.RelayToken == "" {
 			return "", "", fmt.Errorf("中继模式尚未配置完成，请管理员填写中继地址")
 		}
-		online, lastErr := a.relay.Status()
-		warn := ""
-		if !online {
-			warn = "中继尚未连通"
-			if lastErr != "" {
-				warn += "：" + lastErr
-			}
+		if size > maxRelayFileBytes {
+			return "", "", fmt.Errorf("中继模式暂不支持超过 200MB 的文件")
 		}
-		return cfg.RelayURL + "/d/" + url.PathEscape(cfg.DeviceID) + "/" + token + "/" + escapedName, warn, nil
+		fileKey, err := a.relay.PushFile(cfg, token, filePath, name)
+		if err != nil {
+			return "", "", err
+		}
+		return cfg.RelayURL + "/d/" + url.PathEscape(cfg.DeviceID) + "/" + token + "/" + url.PathEscape(fileKey) + "/" + escapedName, "", nil
 	}
 	if cfg.PublicBaseURL == "" {
 		return "", "", fmt.Errorf("公网直连模式需要填写 NAS 公网访问地址，例如 http://your-domain.com:%d", cfg.DownloadPort)

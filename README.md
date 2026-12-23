@@ -21,7 +21,7 @@
 - 注册为 Office 文档打开方式，默认在飞牛桌面窗口内预览
 - 预览页提供「打开独立 Office Online 网页」按钮
 - 公网端口模式：微软直接访问 NAS 的下载端口
-- 中继模式：NAS 无法被公网访问时，通过 `https://msoffice.hwxbox.cn` 转发
+- 中继模式：NAS 无法被公网访问时，打开文件后先加密文档，把密文推送到 `https://msoffice.hwxbox.cn` 暂存，再由微软下载
 - 按当前登录用户检查文件读取权限
 - 首次使用展示隐私说明，首页可再次查看完整内容
 - 按用户保存最近浏览记录
@@ -35,7 +35,7 @@
 2. 微软可能缓存文档，缓存策略由微软决定。
 3. 预览地址带有短时凭证，有效期内持有完整链接的一方可以下载该文件。
 4. 公网模式会把下载端口暴露到你配置的公网地址。
-5. 中继模式会让文档经过 `msoffice.hwxbox.cn`。中继默认流式转发、不落盘，但传输过程中中继可以接触文件内容。
+5. 中继模式会让文档经过 `msoffice.hwxbox.cn`。打开文件时 NAS 会生成随机密钥并加密文档，中继磁盘只保存密文，预览凭证过期后删除。预览地址会携带该密钥；微软下载时中继解密并返回明文，因此中继在取文件时仍能接触到文档内容。
 6. 请勿预览不愿交给第三方处理的敏感文件。
 7. 本应用只预览，不修改源文件。
 
@@ -139,7 +139,7 @@ appcenter-cli install-fpk officeonline.fpk
 
 ## 中继模式
 
-适用于 NAS 无法被公网直接访问的情况。微软从中继域名下载文档，中继再向 NAS 取回文件。
+适用于 NAS 无法被公网直接访问的情况。打开文件时，NAS 先用随机密钥加密文档，把密文推送到中继磁盘缓存；预览地址携带该密钥，微软下载时由中继解密返回。NAS 和中继程序需要一起升级到同一版本。
 
 ### 使用默认中继
 
@@ -167,8 +167,10 @@ sudo mkdir -p /etc/officeonline-relay
 openssl rand -hex 32 | sudo tee /etc/officeonline-relay/relay.token
 sudo chmod 600 /etc/officeonline-relay/relay.token
 
+sudo mkdir -p /var/lib/officeonline-relay/cache
 RELAY_TOKEN="$(sudo cat /etc/officeonline-relay/relay.token)" \
 RELAY_LISTEN="127.0.0.1:8787" \
+RELAY_CACHE_DIR="/var/lib/officeonline-relay/cache" \
 /usr/local/bin/officeonline-relay
 ```
 

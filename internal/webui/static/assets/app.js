@@ -44,13 +44,13 @@ function openPrivacyModal(viewOnly) {
 }
 
 function setupPrivacy() {
-  const accepted = localStorage.getItem("officeonline.privacyAccepted") === "1";
+  const accepted = localStorage.getItem("officeonline.privacyAccepted.v3") === "1";
   if (!accepted) openPrivacyModal(false);
   $("privacy-check").addEventListener("change", (e) => {
     $("privacy-accept").disabled = !e.target.checked;
   });
   $("privacy-accept").addEventListener("click", () => {
-    localStorage.setItem("officeonline.privacyAccepted", "1");
+    localStorage.setItem("officeonline.privacyAccepted.v3", "1");
     $("privacy-modal").classList.add("hidden");
   });
   $("privacy-close").addEventListener("click", () => {

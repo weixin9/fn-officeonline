@@ -1,5 +1,5 @@
 appname               = officeonline
-version               = 1.0.3
+version               = 1.0.5
 display_name          = Office Online
 desc                  = 使用微软 Office Online 在线预览飞牛 NAS 上的 Office 文档。支持公网端口直连和中继转发两种方式，仅预览、不修改源文件。
 platform              = all
@@ -15,4 +15,4 @@ os_min_version        = 1.2.0401
 checkport             = true
 ctl_stop              = true
 disable_authorization_path = false
-changelog             = 支持自定义中继令牌，方便自行部署中继服务的用户使用自己的令牌。
+changelog             = 中继模式改为 NAS 加密上传、磁盘只存密文，微软下载时由中继按预览地址中的密钥解密。请同时升级中继程序。

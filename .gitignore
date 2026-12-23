@@ -16,6 +16,8 @@ relay.token
 ticket.secret
 settings.json
 **/history/
+cache/
+relay-cache/
 
 # Editor / OS
 .idea/

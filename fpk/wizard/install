@@ -42,7 +42,7 @@
     "items": [
       {
         "type": "tips",
-        "helpText": "中继模式需要 NAS 能访问中继服务。默认可使用 https://msoffice.hwxbox.cn 和内置令牌；自行部署中继时，请改成自己的地址和令牌。预览时文档会交给微软 Office Online 处理，请勿预览不愿交给第三方的敏感文件。"
+        "helpText": "中继模式需要 NAS 能访问中继服务。默认可使用 https://msoffice.hwxbox.cn 和内置令牌；自行部署中继时，请改成自己的地址和令牌。打开文件时 NAS 会加密文档，中继磁盘只保存密文；微软下载时中继会解密并返回明文。预览时文档会交给微软 Office Online 处理，请勿预览不愿交给第三方的敏感文件。"
       },
       {
         "type": "text",
