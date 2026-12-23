@@ -6,6 +6,16 @@
 
 应用通过统一网关访问，地址为 `/app/officeonline`。文件下载服务默认监听 `18081`，只提供带短时凭证的文档下载，不提供管理页面。
 
+## 下载安装包
+
+普通使用不必自己编译。请到 [Releases](https://github.com/weixin9/fn-officeonline/releases/latest) 下载最新构建产物：
+
+- [officeonline.fpk](https://github.com/weixin9/fn-officeonline/releases/download/1.0.0/officeonline.fpk)：飞牛应用安装包
+- [officeonline-relay-linux-amd64](https://github.com/weixin9/fn-officeonline/releases/download/1.0.0/officeonline-relay-linux-amd64)：x86_64 中继程序
+- [officeonline-relay-linux-arm64](https://github.com/weixin9/fn-officeonline/releases/download/1.0.0/officeonline-relay-linux-arm64)：ARM64 中继程序
+
+只预览文档时，下载 `officeonline.fpk` 并安装到飞牛即可。只有自行部署中继时，才需要再下载对应架构的中继程序。后续版本请以 Releases 页面上的最新文件为准。
+
 ## 功能
 
 - 注册为 Office 文档打开方式，默认在飞牛桌面窗口内预览
@@ -47,7 +57,7 @@
 
 下载地址见 [fnpack 文档](https://developer.fnnas.com/docs/cli/fnpack/)。Windows 下请将文件放到仓库的 `tools\fnpack.exe`。Linux / macOS 可放到 `PATH`，或在打包时自行调用。
 
-仓库不包含编译产物。`.fpk`、应用二进制和中继二进制都需要本地构建生成。
+仓库不包含编译产物。日常安装请直接使用 [Releases](https://github.com/weixin9/fn-officeonline/releases/latest) 中的文件；只有需要自行修改源码时，才按下面步骤本地构建。
 
 ## 构建与打包
 
@@ -100,11 +110,12 @@ cp officeonline.fpk ../dist/officeonline.fpk
 
 ## 部署应用到飞牛
 
-1. 打开飞牛应用中心，选择手动安装。
-2. 上传 `officeonline.fpk`。`--nosign` 调试包可能会提示未经验证，确认来源后继续安装即可。
-3. 按向导选择公网端口模式或中继模式，并填写对应地址。
-4. 如需读取指定目录，请在应用设置中完成目录授权。
-5. 在文件管理器中右键 Office 文档，选择 Office Online。
+1. 从 [Releases](https://github.com/weixin9/fn-officeonline/releases/latest) 下载 `officeonline.fpk`。
+2. 打开飞牛应用中心，选择手动安装。
+3. 上传 `officeonline.fpk`。`--nosign` 调试包可能会提示未经验证，确认来源后继续安装即可。
+4. 按向导选择公网端口模式或中继模式，并填写对应地址。
+5. 如需读取指定目录，请在应用设置中完成目录授权。
+6. 在文件管理器中右键 Office 文档，选择 Office Online。
 
 也可以在飞牛设备上执行：
 
@@ -139,7 +150,7 @@ appcenter-cli install-fpk officeonline.fpk
 ### 自行部署中继
 
 1. 准备一台有公网 IP 的 Debian / Ubuntu 服务器，以及一个已备案或可解析的域名。
-2. 按服务器架构上传 `relay-dist` 中的对应二进制。
+2. 从 [Releases](https://github.com/weixin9/fn-officeonline/releases/latest) 下载对应架构的中继程序：x86_64 用 `officeonline-relay-linux-amd64`，ARM64 用 `officeonline-relay-linux-arm64`。
 3. 生成自己的令牌，并同时配置到中继服务器和 NAS 应用。
 4. 用 Nginx 或其他反向代理为中继域名配置 HTTPS。
 5. 在 NAS 应用管理员设置中填写自己的中继地址和令牌。
@@ -147,6 +158,8 @@ appcenter-cli install-fpk officeonline.fpk
 在服务器上安装并启动：
 
 ```bash
+# 将下载到的文件放到当前目录后执行
+chmod +x officeonline-relay-linux-amd64
 sudo install -m 0755 officeonline-relay-linux-amd64 /usr/local/bin/officeonline-relay
 # ARM 服务器请改用 officeonline-relay-linux-arm64
 
