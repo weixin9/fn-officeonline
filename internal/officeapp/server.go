@@ -20,9 +20,10 @@ import (
 )
 
 type App struct {
-	store   *settingsStore
-	relay   *relayClient
-	history *historyStore
+	store              *settingsStore
+	relay              *relayClient
+	history            *historyStore
+	downloadListenIPv6 bool
 }
 
 type gatewayUser struct {
@@ -37,22 +38,25 @@ func Run() error {
 		return err
 	}
 	app := &App{store: store, relay: newRelayClient(store), history: newHistoryStore(store.dataDir)}
-	app.relay.Start()
 
 	go app.watchSettings()
 
 	cfg := store.Get()
-	downloadAddr := ":" + strconv.Itoa(cfg.DownloadPort)
-	downloadLn, err := net.Listen("tcp", downloadAddr)
+	app.downloadListenIPv6 = cfg.ListenIPv6
+	downloadLns, err := listenDownload(cfg.DownloadPort, cfg.ListenIPv6)
 	if err != nil {
-		return fmt.Errorf("无法监听下载端口 %s: %w", downloadAddr, err)
+		return err
 	}
-	go func() {
-		log.Printf("download server listening on %s", downloadAddr)
-		if err := http.Serve(downloadLn, app.downloadMux()); err != nil {
-			log.Printf("download server stopped: %v", err)
-		}
-	}()
+	downloadMux := app.downloadMux()
+	for _, ln := range downloadLns {
+		ln := ln
+		go func() {
+			log.Printf("download server listening on %s", ln.Addr())
+			if err := http.Serve(ln, downloadMux); err != nil {
+				log.Printf("download server stopped: %v", err)
+			}
+		}()
+	}
 
 	uiHandler := app.uiMux()
 	if dev := strings.TrimSpace(os.Getenv("OFFICEONLINE_DEV_HTTP")); dev != "" {
@@ -198,11 +202,15 @@ func (a *App) handleStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cfg := a.store.Get()
-	online, lastErr := a.relay.Status()
+	online, lastErr := false, ""
+	if cfg.Mode == "relay" {
+		online, lastErr = a.relay.Check()
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"mode":          cfg.Mode,
 		"publicBaseUrl": cfg.PublicBaseURL,
 		"downloadPort":  cfg.DownloadPort,
+		"listenIPv6":    cfg.ListenIPv6,
 		"relayUrl":      cfg.RelayURL,
 		"relayOnline":   online,
 		"relayError":    lastErr,
@@ -251,7 +259,9 @@ func (a *App) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "保存设置失败"})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "settings": a.store.Get()})
+	saved := a.store.Get()
+	restartRequired := saved.ListenIPv6 != a.downloadListenIPv6
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "settings": saved, "restartRequired": restartRequired})
 }
 
 func (a *App) handlePreview(w http.ResponseWriter, r *http.Request) {
@@ -376,8 +386,11 @@ func (a *App) handleDiagnose(w http.ResponseWriter, r *http.Request) {
 	}
 	cfg := a.store.Get()
 	result := map[string]any{
-		"mode":         cfg.Mode,
-		"downloadPort": cfg.DownloadPort,
+		"mode":              cfg.Mode,
+		"downloadPort":      cfg.DownloadPort,
+		"listenIPv6":        cfg.ListenIPv6,
+		"listenIPv6Active":  a.downloadListenIPv6,
+		"ipv6ListenDefault": "关闭",
 	}
 	conn, err := net.DialTimeout("tcp", "127.0.0.1:"+strconv.Itoa(cfg.DownloadPort), 2*time.Second)
 	if err != nil {
@@ -387,7 +400,7 @@ func (a *App) handleDiagnose(w http.ResponseWriter, r *http.Request) {
 		result["localDownload"] = "下载端口正常"
 	}
 	if cfg.Mode == "relay" {
-		online, lastErr := a.relay.Status()
+		online, lastErr := a.relay.Check()
 		result["relayOnline"] = online
 		result["relayError"] = lastErr
 		if cfg.RelayURL != "" {

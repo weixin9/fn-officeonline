@@ -35,6 +35,13 @@ func TestSaveKeepsCurrentTokenWhenBlank(t *testing.T) {
 	}
 }
 
+func TestDefaultSettingsDisableIPv6Listen(t *testing.T) {
+	cfg := defaultSettings()
+	if cfg.ListenIPv6 {
+		t.Fatal("IPv6 listen should be disabled by default")
+	}
+}
+
 func TestSaveUsesCustomRelayToken(t *testing.T) {
 	store := &settingsStore{path: t.TempDir() + "/settings.json"}
 	store.current = defaultSettings()

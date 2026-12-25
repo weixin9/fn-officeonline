@@ -4,7 +4,7 @@
     "items": [
       {
         "type": "tips",
-        "helpText": "微软 Office Online 必须能从公网下载待预览文档。若 NAS 已做公网映射，可选公网端口模式；若 NAS 无法被公网访问，请选择中继模式，并先部署中继服务。"
+        "helpText": "微软 Office Online 必须能从公网下载待预览文档。若 NAS 已做公网映射，可选公网端口模式；若 NAS 无法被公网访问，请选择中继模式。下载服务默认只监听 IPv4，不会监听公网 IPv6。"
       },
       {
         "type": "radio",
@@ -33,6 +33,20 @@
         "initValue": "",
         "rules": [
           { "pattern": "^$|^https?://.+$", "message": "请填写以 http:// 或 https:// 开头的地址，或留空" }
+        ]
+      },
+      {
+        "type": "tips",
+        "helpText": "下载服务默认关闭公网 IPv6 监听，仅监听 IPv4。只有在你需要通过 IPv6 让微软下载文档时才开启。开启后，下载端口会暴露在 IPv6 地址上，存在被直接访问的风险。"
+      },
+      {
+        "type": "radio",
+        "field": "wizard_listen_ipv6",
+        "label": "公网 IPv6 监听",
+        "initValue": "false",
+        "options": [
+          { "label": "关闭（默认，推荐）", "value": "false" },
+          { "label": "开启（存在 IPv6 端口暴露风险）", "value": "true" }
         ]
       }
     ]

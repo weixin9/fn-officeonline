@@ -44,13 +44,13 @@ function openPrivacyModal(viewOnly) {
 }
 
 function setupPrivacy() {
-  const accepted = localStorage.getItem("officeonline.privacyAccepted.v3") === "1";
+  const accepted = localStorage.getItem("officeonline.privacyAccepted.v4") === "1";
   if (!accepted) openPrivacyModal(false);
   $("privacy-check").addEventListener("change", (e) => {
     $("privacy-accept").disabled = !e.target.checked;
   });
   $("privacy-accept").addEventListener("click", () => {
-    localStorage.setItem("officeonline.privacyAccepted.v3", "1");
+    localStorage.setItem("officeonline.privacyAccepted.v4", "1");
     $("privacy-modal").classList.add("hidden");
   });
   $("privacy-close").addEventListener("click", () => {
@@ -98,6 +98,7 @@ async function loadIdentity() {
     $("set-mode").value = settings.mode || "direct";
     $("set-public").value = settings.publicBaseUrl || "";
     $("set-port").value = settings.downloadPort || 18081;
+    $("set-listen-ipv6").checked = !!settings.listenIPv6;
     $("set-relay-url").value = settings.relayUrl || "https://msoffice.hwxbox.cn";
     $("set-relay-token").value = settings.relayToken || "";
   }
@@ -179,6 +180,7 @@ function bindEvents() {
           mode: $("set-mode").value,
           publicBaseUrl: $("set-public").value.trim(),
           downloadPort: Number($("set-port").value || 18081),
+          listenIPv6: $("set-listen-ipv6").checked,
           relayUrl: $("set-relay-url").value.trim(),
           relayToken: $("set-relay-token").value.trim(),
         }),
@@ -186,9 +188,12 @@ function bindEvents() {
       if (saved.settings && saved.settings.relayToken) {
         $("set-relay-token").value = saved.settings.relayToken;
       }
+      if (saved.settings) {
+        $("set-listen-ipv6").checked = !!saved.settings.listenIPv6;
+      }
       state.status = await api("/api/status");
       renderStatus();
-      alert("设置已保存");
+      alert(saved.restartRequired ? "设置已保存。IPv6 监听变更需重启应用后生效。" : "设置已保存");
     } catch (err) {
       alert(err.message);
     }

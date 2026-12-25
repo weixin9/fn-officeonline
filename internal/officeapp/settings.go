@@ -12,9 +12,9 @@ import (
 )
 
 const (
-	appName          = "officeonline"
-	gatewayPrefix    = "/app/officeonline"
-	defaultPort      = 18081
+	appName           = "officeonline"
+	gatewayPrefix     = "/app/officeonline"
+	defaultPort       = 18081
 	defaultRelayURL   = "https://msoffice.hwxbox.cn"
 	defaultRelayToken = "11a462afb2281b4e9b77c3fe700876efe94066d0fc407f3a"
 	ticketTTLSeconds  = 15 * 60
@@ -24,6 +24,7 @@ type Settings struct {
 	Mode          string `json:"mode"`
 	PublicBaseURL string `json:"publicBaseUrl"`
 	DownloadPort  int    `json:"downloadPort"`
+	ListenIPv6    bool   `json:"listenIPv6"`
 	RelayURL      string `json:"relayUrl"`
 	RelayToken    string `json:"relayToken"`
 	DeviceID      string `json:"deviceId"`
@@ -100,6 +101,7 @@ func defaultSettings() Settings {
 	return Settings{
 		Mode:         "direct",
 		DownloadPort: port,
+		ListenIPv6:   false,
 		RelayURL:     defaultRelayURL,
 		RelayToken:   defaultRelayToken,
 		DeviceID:     newDeviceID(),
@@ -117,6 +119,9 @@ func applyWizardOverrides(cfg *Settings) {
 		if n, err := strconv.Atoi(v); err == nil {
 			cfg.DownloadPort = n
 		}
+	}
+	if v := strings.TrimSpace(os.Getenv("wizard_listen_ipv6")); v != "" {
+		cfg.ListenIPv6 = parseWizardBool(v)
 	}
 	if v := strings.TrimSpace(os.Getenv("wizard_relay_url")); v != "" {
 		cfg.RelayURL = v
@@ -196,6 +201,15 @@ func loadOrCreateSecret(path string) ([]byte, error) {
 		return nil, err
 	}
 	return buf, nil
+}
+
+func parseWizardBool(raw string) bool {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "1", "true", "yes", "on":
+		return true
+	default:
+		return false
+	}
 }
 
 func newDeviceID() string {
