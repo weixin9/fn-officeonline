@@ -256,7 +256,8 @@ func (a *App) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := a.store.Save(next); err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "保存设置失败"})
+		log.Printf("save settings failed: %v", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "保存设置失败: " + err.Error()})
 		return
 	}
 	saved := a.store.Get()

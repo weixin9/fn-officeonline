@@ -17,6 +17,16 @@
         ]
       },
       {
+        "type": "radio",
+        "field": "wizard_listen_ipv6",
+        "label": "监听公网 IPv6（有暴露风险）",
+        "initValue": "false",
+        "options": [
+          { "label": "关闭", "value": "false" },
+          { "label": "开启", "value": "true" }
+        ]
+      },
+      {
         "type": "text",
         "field": "wizard_port",
         "label": "下载端口",

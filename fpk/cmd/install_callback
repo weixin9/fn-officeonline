@@ -13,8 +13,10 @@ DEFAULT_RELAY_TOKEN="11a462afb2281b4e9b77c3fe700876efe94066d0fc407f3a"
 SETTINGS="${PKG_ETC}/settings.json"
 DEVICE_ID=""
 EXISTING_TOKEN=""
+EXISTING_IPV6=""
 if [ -f "${SETTINGS}" ]; then
     DEVICE_ID=$(grep -o '"deviceId": *"[^"]*"' "${SETTINGS}" | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/')
+    EXISTING_IPV6=$(grep -o '"listenIPv6": *[a-z]*' "${SETTINGS}" | head -n 1 | sed 's/.*: *//')
     EXISTING_TOKEN=$(grep -o '"relayToken": *"[^"]*"' "${SETTINGS}" | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/')
 fi
 if [ -z "${DEVICE_ID}" ]; then
@@ -41,6 +43,12 @@ if [ -z "${RELAY_TOKEN}" ]; then
     fi
 fi
 
+case "${wizard_listen_ipv6:-}" in
+    1|true|yes|on) LISTEN_IPV6=true ;;
+    0|false|no|off) LISTEN_IPV6=false ;;
+    *) if [ "${EXISTING_IPV6}" = "true" ]; then LISTEN_IPV6=true; else LISTEN_IPV6=false; fi ;;
+esac
+
 json_escape() {
     printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
 }
@@ -50,10 +58,11 @@ cat > "${SETTINGS}" <<EOF
   "mode": "$(json_escape "${MODE}")",
   "publicBaseUrl": "$(json_escape "${PUBLIC_URL}")",
   "downloadPort": ${PORT},
+  "listenIPv6": ${LISTEN_IPV6},
   "relayUrl": "$(json_escape "${RELAY_URL}")",
   "relayToken": "$(json_escape "${RELAY_TOKEN}")",
   "deviceId": "$(json_escape "${DEVICE_ID}")"
 }
 EOF
-chmod 600 "${SETTINGS}" 2>/dev/null || true
+chmod 666 "${SETTINGS}" 2>/dev/null || true
 exit 0

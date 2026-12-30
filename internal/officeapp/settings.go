@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"log"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -85,10 +86,14 @@ func (s *settingsStore) loadOrInit() error {
 	if raw, err := os.ReadFile(s.path); err == nil {
 		_ = json.Unmarshal(raw, &cfg)
 	}
-	applyWizardOverrides(&cfg)
+	// 向导值由 config_callback 写入 settings.json；启动时不再用环境变量覆盖，
+	// 否则页面内保存的设置会在重启后被还原。
 	normalizeSettings(&cfg)
 	s.current = cfg
-	return writeJSONFile(s.path, cfg)
+	if err := writeJSONFile(s.path, cfg); err != nil {
+		log.Printf("warning: cannot persist settings to %s: %v", s.path, err)
+	}
+	return nil
 }
 
 func defaultSettings() Settings {
@@ -224,8 +229,9 @@ func writeJSONFile(path string, v any) error {
 		return err
 	}
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
+	if err := os.WriteFile(tmp, raw, 0o666); err != nil {
 		return err
 	}
+	_ = os.Chmod(tmp, 0o666)
 	return os.Rename(tmp, path)
 }

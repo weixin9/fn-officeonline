@@ -7,7 +7,10 @@ $Fnpack = Join-Path $Root "tools\fnpack.exe"
 
 New-Item -ItemType Directory -Force -Path $Dist, $RelayDist, (Join-Path $Fpk "app\bin"), (Join-Path $Fpk "app\ui\images") | Out-Null
 
-python (Join-Path $Root "scripts\write_cmd.py")
+$py = Get-Command py -ErrorAction SilentlyContinue
+$pyOk = $false
+if ($py) { try { & py -3 (Join-Path $Root "scripts\write_cmd.py"); $pyOk = ($LASTEXITCODE -eq 0) } catch { $pyOk = $false } }
+if (-not $pyOk) { Write-Warning "python unavailable, skip write_cmd.py and use existing fpk\cmd scripts" }
 
 Copy-Item (Join-Path $Root "assets\ICON.PNG") (Join-Path $Fpk "ICON.PNG") -Force
 Copy-Item (Join-Path $Root "assets\ICON_256.PNG") (Join-Path $Fpk "ICON_256.PNG") -Force
